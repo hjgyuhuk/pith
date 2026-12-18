@@ -11,7 +11,8 @@
     "dev": "bun run src/main/cli.ts",
     "test": "bun test",
     "typecheck": "bun ./node_modules/typescript/bin/tsc --noEmit",
-    "build": "bun run src/main/build.ts"
+    "build": "bun run src/main/build.ts",
+    "build:all": "bun run src/main/build.ts --all"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",

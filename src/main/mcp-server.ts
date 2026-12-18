@@ -3,11 +3,16 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import type { FetchLike } from "../infrastructure/jev-client.ts";
+import { WorkspaceBoundaryError } from "../infrastructure/workspace-fs.ts";
 import { HARD_MAX_SEARCH_FILES } from "../shared/thresholds.ts";
 import type { PithConfig } from "../shared/types.ts";
 import {
+  PITH_MCP_INSTRUCTIONS,
+  READ_OUTLINE_CLI_USAGE,
   READ_OUTLINE_DESCRIPTION,
+  READ_SMART_CLI_USAGE,
   READ_SMART_DESCRIPTION,
+  SEARCH_SMART_CLI_USAGE,
   SEARCH_SMART_DESCRIPTION,
 } from "../tools/mcp-descriptions.ts";
 import { extractSingleFileOutline } from "../tools/read-outline.ts";
@@ -15,6 +20,18 @@ import { dehydrateSingleFile } from "../tools/read-smart.ts";
 import { searchWorkspaceSmart } from "../tools/search-smart.ts";
 
 export const PITH_VERSION: string = pkg.version;
+
+function formatMcpToolError(
+  toolName: "read_outline" | "read_smart" | "search_smart",
+  cliUsage: string,
+  error: unknown,
+): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof WorkspaceBoundaryError) {
+    return `${toolName} failed: ${message}\nHint: For paths outside the workspace, run the CLI instead: ${cliUsage}`;
+  }
+  return `${toolName} failed: ${message}`;
+}
 
 export function createPithMcpServer(
   config: PithConfig,
@@ -29,6 +46,7 @@ export function createPithMcpServer(
       capabilities: {
         tools: {},
       },
+      instructions: PITH_MCP_INSTRUCTIONS,
     },
   );
 
@@ -54,10 +72,9 @@ export function createPithMcpServer(
           content: [{ type: "text", text: result.text }],
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         return {
           isError: true,
-          content: [{ type: "text", text: `read_outline failed: ${message}` }],
+          content: [{ type: "text", text: formatMcpToolError("read_outline", READ_OUTLINE_CLI_USAGE, error) }],
         };
       }
     },
@@ -90,10 +107,9 @@ export function createPithMcpServer(
           content: [{ type: "text", text: result.text }],
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         return {
           isError: true,
-          content: [{ type: "text", text: `read_smart failed: ${message}` }],
+          content: [{ type: "text", text: formatMcpToolError("read_smart", READ_SMART_CLI_USAGE, error) }],
         };
       }
     },
@@ -133,10 +149,9 @@ export function createPithMcpServer(
           content: [{ type: "text", text: result.text }],
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         return {
           isError: true,
-          content: [{ type: "text", text: `search_smart failed: ${message}` }],
+          content: [{ type: "text", text: formatMcpToolError("search_smart", SEARCH_SMART_CLI_USAGE, error) }],
         };
       }
     },

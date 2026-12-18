@@ -1,6 +1,6 @@
 {
   "name": "pith",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Agent code dehydration MCP & CLI powered by universal AST chunking and Jev decision model ingress filtering",
   "type": "module",

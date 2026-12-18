@@ -92,6 +92,13 @@ const MAX_SCAN_FILE_BYTES = 2 * 1024 * 1024; // 2MB cap for repo scanning
 export const MAX_READ_FILE_BYTES = 10 * 1024 * 1024; // 10MB cap for read_smart OOM guard
 const BINARY_PROBE_BYTES = 8192;
 
+export class WorkspaceBoundaryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WorkspaceBoundaryError";
+  }
+}
+
 function isRelativePathOutsideRoot(rel: string): boolean {
   return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
 }
@@ -107,14 +114,16 @@ export async function resolveSafeWorkspacePath(
   const lexicalAbsolute = isAbsolute(targetPath) ? resolve(targetPath) : resolve(root, targetPath);
   const lexicalRel = relative(root, lexicalAbsolute);
   if (isRelativePathOutsideRoot(lexicalRel)) {
-    throw new Error(`Path "${targetPath}" escapes workspace root "${root}".`);
+    throw new WorkspaceBoundaryError(`Path "${targetPath}" escapes workspace root "${root}".`);
   }
 
   const realRoot = await realpath(root);
   const realTarget = await realpath(lexicalAbsolute);
   const realRel = relative(realRoot, realTarget);
   if (isRelativePathOutsideRoot(realRel)) {
-    throw new Error(`Path "${targetPath}" resolves via symlink outside workspace root "${root}".`);
+    throw new WorkspaceBoundaryError(
+      `Path "${targetPath}" resolves via symlink outside workspace root "${root}".`,
+    );
   }
 
   return {

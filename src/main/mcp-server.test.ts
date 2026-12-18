@@ -51,9 +51,17 @@ describe("pith MCP server", () => {
       client.connect(clientTransport),
     ]);
 
+    const instructions = client.getInstructions();
+    expect(instructions).toContain("pith outline <path> --root <dir>");
+    expect(instructions).toContain("pith read <path> --root <dir>");
+    expect(instructions).toContain("pith search --root <dir>");
+
     const toolsList = await client.listTools();
     const names = toolsList.tools.map((t) => t.name).sort();
     expect(names).toEqual(["read_outline", "read_smart", "search_smart"]);
+
+    const outlineTool = toolsList.tools.find((t) => t.name === "read_outline");
+    expect(outlineTool?.description).toContain("pith outline <path> --root <dir>");
 
     const outlineResult = await client.callTool({
       name: "read_outline",
@@ -70,6 +78,34 @@ describe("pith MCP server", () => {
     const readTool = toolsList.tools.find((t) => t.name === "read_smart");
     expect(readTool?.description).toContain("read_file");
     expect(readTool?.description).toContain("grep");
+    expect(readTool?.description).toContain("pith read <path> --root <dir>");
+
+    const searchTool = toolsList.tools.find((t) => t.name === "search_smart");
+    expect(searchTool?.description).toContain("pith search --root <dir>");
+
+    const escapedOutline = await client.callTool({
+      name: "read_outline",
+      arguments: { path: "../outside.ts" },
+    });
+    expect(escapedOutline.isError).toBe(true);
+    const escapedOutlineText =
+      Array.isArray(escapedOutline.content) && escapedOutline.content[0]?.type === "text"
+        ? escapedOutline.content[0].text
+        : "";
+    expect(escapedOutlineText).toContain("escapes workspace root");
+    expect(escapedOutlineText).toContain("pith outline <path> --root <dir>");
+
+    const escapedRead = await client.callTool({
+      name: "read_smart",
+      arguments: { path: "../outside.ts", intent: "inspect external file" },
+    });
+    expect(escapedRead.isError).toBe(true);
+    const escapedReadText =
+      Array.isArray(escapedRead.content) && escapedRead.content[0]?.type === "text"
+        ? escapedRead.content[0].text
+        : "";
+    expect(escapedReadText).toContain("escapes workspace root");
+    expect(escapedReadText).toContain("pith read <path> --root <dir>");
 
     const readResult = await client.callTool({
       name: "read_smart",

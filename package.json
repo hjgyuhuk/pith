@@ -1,0 +1,27 @@
+{
+  "name": "pith",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Agent code dehydration MCP & CLI powered by universal AST chunking and Jev decision model ingress filtering",
+  "type": "module",
+  "bin": {
+    "pith": "./dist/pith"
+  },
+  "scripts": {
+    "dev": "bun run src/main/cli.ts",
+    "test": "bun test",
+    "typecheck": "bun ./node_modules/typescript/bin/tsc --noEmit",
+    "build": "bun run src/main/build.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@xberg-io/tree-sitter-language-pack": "^2.2.0",
+    "ignore": "^7.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.9.3"
+  }
+}

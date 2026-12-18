@@ -1,0 +1,25 @@
+---
+name: decisions
+description: Distilled engineering knowledge — generalized anti-patterns, confirmed patterns, and architectural trade-offs. Raw logs never land here. When a new decision reverses an old one, replace or remove the obsolete entry (rely on git history for archaeology).
+---
+
+# Anti-patterns
+- ❌ **Passing explicit `features` array to `Pack.process()` in `@xberg-io/tree-sitter-language-pack@2.2.0`** — Upstream N-API binding serializes `Feature.Structure` to PascalCase `"Structure"`, which serde rejects, silently triggering fallback if caught — Omit `features` (`pack.process(content, { language })`) to use the working default set, and test AST extraction on symbols beyond the fallback line window.
+- ❌ **Dynamic `require(variable)` for N-API `.node` addons under `Bun.build({ compile })`** — Bun's bundler cannot statically trace dynamic addon paths, causing standalone binaries to fail outside `node_modules` — Intercept the package loader in `src/main/build.ts` via a Bun build plugin that emits a static `require("./ts-pack-core-node.<target>.node")`.
+- ❌ **Pinning container AST nodes (`namespace_definition`, `module_declaration`)** — In C++, C#, PHP, and TS namespaces, the entire file body sits inside one depth-1 container; marking it `PIN` disables chunking and returns the whole file verbatim — Pin only non-container import/package/using declarations.
+- ❌ **Nested `Promise.all` per file over an internal worker pool** — Running `N` files concurrently where each spawns `C` workers multiplies peak concurrency to `N × C`, bypassing `PITH_CONCURRENCY` and triggering `429` storms — Flatten Stage-2 chunks across all selected files into a single `scoreRelevanceBatch` call.
+- ❌ **Slicing JS strings with Tree-sitter byte offsets or ignoring UTF-8 BOM** — Tree-sitter offsets are UTF-8 bytes (not UTF-16 code units), and Windows/.NET files often start with `\uFEFF`, which corrupts multi-byte slices and line-1 comment checks — Slice via `Buffer.from(content, "utf8").subarray(startByte, endByte)` and strip leading `\uFEFF` on file read.
+- ❌ **Using `node` shebang shims (`bunx tsc`) in pure-Bun environments** — Fails when `node` is absent from PATH — Invoke `bun ./node_modules/typescript/bin/tsc --noEmit` directly.
+
+# Confirmed Patterns
+- ✅ **Stage-1 multi-skeleton packing (`mode === "file"`)** — Packing up to 10 file skeletons (`<= 10KB`) into one Jev `/v1/systemone` request with parallel `noul` questions cuts Stage-1 HTTP calls by ~10x without degrading recall, while keeping Stage-2 code chunks isolated (1 chunk/request) for maximum precision.
+- ✅ **Shared `AbortController` + isolated transient degradation in batch scoring** — Fatal errors (`401`/`403`, malformed responses, or failures exceeding `max(2, 20%)`) abort all in-flight workers immediately; isolated retryable timeouts/5xx degrade only the affected chunk to `SKELETON` with an explicit `# WARNING` header so paid results for the rest of a giant file are not discarded.
+- ✅ **Breadcrumb in `SKELETON` annotation + single-line passthrough** — Appending `chunk.breadcrumb` to `[SKELETON <breadcrumb>, Lstart-Lend, score=...]` prevents decorators/attributes (`[HttpPost]`, `@app.get`, `#[derive]`) from hiding method names across all languages without fragile regex skipping; single-line non-degraded `SKELETON` chunks render verbatim without suffix inflation.
+- ✅ **Nested `.gitignore` chain + extension-level binary skip** — Stacking directory-scoped `ignore` matchers during traversal and skipping `.DS_Store`, `bin`/`obj`, and known binary extensions before `stat`/`readFile` keeps hot repository scans in single-digit milliseconds.
+
+# Decisions & Trade-offs
+- **Stage-1 guardrail with dynamic directory drill-down (`MAX_STAGE1_FILES = 200`)** — Chosen over local lexical/n-gram pre-filtering because `search_smart` exists specifically for cases where literal keywords fail; lexical pre-filtering would silently drop true semantic matches. Drilling down one level deeper than the caller's `scope` prevents self-referential guardrail loops.
+- **Score-ordered `FULL → SKELETON` output budget (`32KB` read / `48KB` search, single `PITH_MAX_OUTPUT_CHARS` override)** — Chosen over hard truncation because it caps context usage while keeping structure intact and recall 100% reversible. Deducts bypassed short files and `PIN` chunks first, protects the top-1 `FULL` chunk per file, and annotates demoted lines with `budget`.
+- **Adaptive chunk sizing `[2400, 6400]` targeting ~60 chunks/file (unless `PITH_MAX_CHUNK_CHARS` is set)** — Keeps 12KB–144KB files at crisp 2,400-char granularity while cutting chunk count and latency by ~60% on 500KB+ monster files without exceeding Jev's single-chunk sweet spot.
+- **Keep greedy sibling merging language-agnostic** — Rejected adding per-language AST rules (e.g., preventing `class` + `function` merges) because the minor reduction in adjacent noise does not justify breaking language-agnostic simplicity.
+- **Use `node:util` `parseArgs` for CLI flags** — Replaced custom argv parsing to eliminate ambiguity bugs (e.g., dash-prefixed values) with zero extra dependencies.
